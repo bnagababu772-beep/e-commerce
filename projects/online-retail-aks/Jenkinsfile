@@ -1,12 +1,40 @@
 pipeline {
   agent any
   tools { jdk 'jdk17'; maven 'maven3' }
-  environment { ACR_NAME = 'REPLACE_WITH_ACR'; IMAGE_NAME = 'retail-catalog' }
+  environment {
+    ACR_NAME = 'REPLACE_WITH_ACR_NAME'
+    IMAGE_NAME = 'retail-catalog'
+    GITOPS_BRANCH = 'main'
+    GITOPS_PATH = 'projects/online-retail-aks/gitops/overlays/dev'
+  }
   stages {
     stage('Checkout') { steps { checkout scm } }
     stage('Build and test') { steps { dir('projects/online-retail-aks/app') { sh 'mvn -B clean verify' } } }
-    stage('Build image') { steps { sh 'docker build -t $ACR_NAME.azurecr.io/$IMAGE_NAME:$BUILD_NUMBER projects/online-retail-aks/app' } }
-    stage('Push image') { steps { withCredentials([usernamePassword(credentialsId: 'acr-service-principal', usernameVariable: 'ACR_USER', passwordVariable: 'ACR_PASSWORD')]) { sh 'echo "$ACR_PASSWORD" | docker login $ACR_NAME.azurecr.io -u "$ACR_USER" --password-stdin && docker push $ACR_NAME.azurecr.io/$IMAGE_NAME:$BUILD_NUMBER' } } }
-    stage('Deploy to AKS') { steps { sh 'helm upgrade --install retail projects/online-retail-aks/helm/retail --set image.repository=$ACR_NAME.azurecr.io/$IMAGE_NAME --set image.tag=$BUILD_NUMBER' } }
+    stage('Build and push image') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'acr-service-principal', usernameVariable: 'ACR_USER', passwordVariable: 'ACR_PASSWORD')]) {
+          sh '''set -eu
+            IMAGE="$ACR_NAME.azurecr.io/$IMAGE_NAME:$BUILD_NUMBER"
+            echo "$ACR_PASSWORD" | docker login "$ACR_NAME.azurecr.io" -u "$ACR_USER" --password-stdin
+            docker build -t "$IMAGE" projects/online-retail-aks/app
+            docker push "$IMAGE"
+          '''
+        }
+      }
+    }
+    stage('Update GitOps manifest') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'gitops-repo-credentials', usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')]) {
+          sh '''set -eu
+            git config user.name "jenkins-gitops"
+            git config user.email "jenkins-gitops@example.invalid"
+            sed -i "s|newTag: .*|newTag: $BUILD_NUMBER|" "$GITOPS_PATH/kustomization.yaml"
+            git add "$GITOPS_PATH/kustomization.yaml"
+            git commit -m "chore(gitops): deploy retail-catalog $BUILD_NUMBER" || echo "No manifest change"
+            git push origin "$GITOPS_BRANCH"
+          '''
+        }
+      }
+    }
   }
 }
