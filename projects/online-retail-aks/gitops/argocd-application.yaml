@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: retail-catalog-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/REPLACE_WITH_OWNER/e-commerce.git
+    targetRevision: main
+    path: projects/online-retail-aks/gitops/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: retail-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
