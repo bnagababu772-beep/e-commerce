@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: retail-catalog
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: retail-catalog
+  template:
+    metadata:
+      labels:
+        app: retail-catalog
+    spec:
+      containers:
+        - name: retail-catalog
+          image: REPLACE_WITH_ACR_NAME.azurecr.io/retail-catalog:latest
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
