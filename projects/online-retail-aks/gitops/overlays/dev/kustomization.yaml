@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: retail-dev
 resources:
   - ../../base
+  - namespace.yaml
 images:
   - name: REPLACE_WITH_ACR_NAME.azurecr.io/retail-catalog
     newName: REPLACE_WITH_ACR_NAME.azurecr.io/retail-catalog
