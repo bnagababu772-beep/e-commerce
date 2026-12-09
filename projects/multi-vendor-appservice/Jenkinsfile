@@ -1,0 +1,10 @@
+pipeline {
+  agent any
+  stages {
+    stage('Checkout') { steps { checkout scm } }
+    stage('Build') { steps { sh 'mvn -B -f projects/multi-vendor-appservice/app/pom.xml clean package' } }
+    stage('Deploy to staging slot') { steps { withCredentials([azureServicePrincipal('azure-sp')]) { sh 'az webapp deploy --resource-group rg-vendor-app-demo --name REPLACE_WITH_UNIQUE_WEBAPP_NAME --slot staging --src-path projects/multi-vendor-appservice/app/target/app.jar --type jar' } } }
+    stage('Approval for production') { steps { input message: 'Promote staging to production?', ok: 'Promote' } }
+    stage('Swap slots') { steps { withCredentials([azureServicePrincipal('azure-sp')]) { sh 'az webapp deployment slot swap --resource-group rg-vendor-app-demo --name REPLACE_WITH_UNIQUE_WEBAPP_NAME --slot staging --target-slot production' } } }
+  }
+}
