@@ -1,0 +1,12 @@
+pipeline {
+  agent any
+  tools { jdk 'jdk17'; maven 'maven3' }
+  environment { ACR_NAME = 'REPLACE_WITH_ACR'; IMAGE_NAME = 'retail-catalog' }
+  stages {
+    stage('Checkout') { steps { checkout scm } }
+    stage('Build and test') { steps { dir('projects/online-retail-aks/app') { sh 'mvn -B clean verify' } } }
+    stage('Build image') { steps { sh 'docker build -t $ACR_NAME.azurecr.io/$IMAGE_NAME:$BUILD_NUMBER projects/online-retail-aks/app' } }
+    stage('Push image') { steps { withCredentials([usernamePassword(credentialsId: 'acr-service-principal', usernameVariable: 'ACR_USER', passwordVariable: 'ACR_PASSWORD')]) { sh 'echo "$ACR_PASSWORD" | docker login $ACR_NAME.azurecr.io -u "$ACR_USER" --password-stdin && docker push $ACR_NAME.azurecr.io/$IMAGE_NAME:$BUILD_NUMBER' } } }
+    stage('Deploy to AKS') { steps { sh 'helm upgrade --install retail projects/online-retail-aks/helm/retail --set image.repository=$ACR_NAME.azurecr.io/$IMAGE_NAME --set image.tag=$BUILD_NUMBER' } }
+  }
+}
