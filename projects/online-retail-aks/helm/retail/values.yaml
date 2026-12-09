@@ -1,0 +1,3 @@
+image:
+  repository: REPLACE_WITH_ACR.azurecr.io/retail-catalog
+  tag: latest
